@@ -11,6 +11,21 @@ ETL теоретического архива ТРИЗ, генерация си�
 - Смысловая сегментация и извлечение атомарных правил/эвристик/примеров критики
   в строгие JSON-схемы (`pydantic`).
 
+## ETL (реализовано)
+
+Извлечение текста из локального зеркала `triz.org.ua`:
+
+```bash
+cd ml
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python etl/extract.py /path/to/triz.org.ua -o data/articles.jsonl
+```
+
+Скрипт декодирует Windows-1251 → UTF-8, вычищает навигацию и служебные
+страницы и пишет по одной JSON-записи на страницу:
+`{file, section, title, meta, text, chars}`.
+
 ## Этап 2. Генерация синтетического датасета
 
 - Модель-учитель (`litellm` + `instructor`) генерирует обратные задачи из реальной

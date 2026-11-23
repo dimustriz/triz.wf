@@ -3,7 +3,8 @@
 
 The mirror stores pages as legacy Windows-1251 XHTML. This script:
 
-1. Walks a source tree and finds all ``.html`` / ``.htm`` pages.
+1. Walks a source tree and finds all ``.html`` / ``.htm`` pages and
+   ``.pdf`` / ``.pptx`` attachments (titled by their link text).
 2. Decodes them to UTF-8 (UTF-8 first, Windows-1251 fallback).
 3. Strips navigation/chrome (header, scripts, styles, metadata block).
 4. Extracts the article title and body text with paragraph-ish structure.
@@ -15,21 +16,43 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+import zipfile
 from pathlib import Path
 
 from bs4 import BeautifulSoup
 
 HTML_EXTS = {".html", ".htm"}
+DOC_EXTS = {".pdf", ".pptx"}
 
 EXCLUDE_NAMES = {"blank.htm", "blank.html"}
+
+# Texts by other people that the author published on his site as important
+# sources. Kept for context (RAG), but they are not the author's methodology.
+OTHER_AUTHORS = {
+    "works/ws66.html",  # «История винтовки»
+    "works/ws70.html",  # С. Смирнов
+    "works/ws71.html",  # А. А. Абрамзон
+    "works/ws72.html",  # Н. Н. Матвиенко
+    "works/ws86.html",  # Геннадий Горелик
+    "works/ws97.html",  # А. В. Лимаренко
+}
 EXCLUDE_SUBSTRINGS = ("/galleria/",)
 
 
 def is_junk(relative: str) -> bool:
-    """Skip gallery plugin demos and empty scaffold pages."""
+    """Skip everything that is not the author's own article.
+
+    - top-level pages (index.htm, enc.htm, theory.htm, …) are section indexes;
+    - guests/ holds other people's publications, pr/ press releases;
+    - posters/, tmp*/: gallery demos and unpublished drafts;
+    - Word lock files and empty scaffold pages.
+    """
     rel = relative.replace("\\", "/")
-    if rel.startswith("posters/"):
+    if "/" not in rel:
+        return True
+    if rel.startswith(("posters/", "tmp/", "tmp1/", "guests/", "pr/")):
         return True
     if any(sub in rel for sub in EXCLUDE_SUBSTRINGS):
         return True
@@ -71,7 +94,7 @@ def extract(soup: BeautifulSoup, relative: str) -> dict:
         metastuff.decompose()
 
     h1 = content.find("h1")
-    title = h1.get_text(" ", strip=True) if h1 else ""
+    title = " ".join(h1.get_text(" ", strip=True).split()) if h1 else ""
 
     text = content.get_text("\n", strip=True)
     lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
@@ -85,6 +108,51 @@ def extract(soup: BeautifulSoup, relative: str) -> dict:
         "section": section_of(relative),
         "title": title,
         "meta": meta_text,
+        "text": body,
+        "chars": len(body),
+    }
+
+
+def doc_text(path: Path) -> str:
+    """Plain text of a PDF or PPTX attachment."""
+    if path.suffix.lower() == ".pdf":
+        from pypdf import PdfReader
+
+        return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    with zipfile.ZipFile(path) as z:
+        slides = sorted(
+            (n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+            key=lambda n: int(re.search(r"\d+", n).group()),
+        )
+        paras = []
+        for name in slides:
+            xml = z.read(name).decode("utf-8")
+            for p in re.findall(r"<a:p>.*?</a:p>", xml, flags=re.S):
+                line = "".join(re.findall(r"<a:t>([^<]*)</a:t>", p)).strip()
+                if line:
+                    paras.append(line)
+        return "\n".join(paras)
+
+
+def link_titles(source: Path) -> dict:
+    """Map attachment paths to their link text on the top-level index pages."""
+    titles = {}
+    for page in source.glob("*.htm*"):
+        soup = BeautifulSoup(read_text(page), "lxml")
+        for a in soup.find_all("a", href=True):
+            if Path(a["href"]).suffix.lower() in DOC_EXTS:
+                titles.setdefault(a["href"], a.get_text(" ", strip=True))
+    return titles
+
+
+def doc_record(path: Path, relative: str, titles: dict) -> dict:
+    lines = [ln.strip() for ln in doc_text(path).split("\n") if ln.strip()]
+    body = "\n".join(lines)
+    return {
+        "file": relative,
+        "section": section_of(relative),
+        "title": titles.get(relative, path.stem),
+        "meta": "",
         "text": body,
         "chars": len(body),
     }
@@ -109,8 +177,9 @@ def main() -> None:
     args = parser.parse_args()
 
     files = sorted(
-        f for f in args.source.rglob("*") if f.suffix.lower() in HTML_EXTS
+        f for f in args.source.rglob("*") if f.suffix.lower() in HTML_EXTS | DOC_EXTS
     )
+    titles = link_titles(args.source)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -123,13 +192,16 @@ def main() -> None:
                 skipped += 1
                 continue
             try:
-                soup = BeautifulSoup(read_text(f), "lxml")
+                if f.suffix.lower() in DOC_EXTS:
+                    record = doc_record(f, relative, titles)
+                else:
+                    record = extract(BeautifulSoup(read_text(f), "lxml"), relative)
             except Exception as exc:  # noqa: BLE001 - log and continue
                 skipped += 1
                 print(f"skip {relative}: {exc}", file=sys.stderr)
                 continue
 
-            record = extract(soup, relative)
+            record["author"] = "other" if relative.replace("\\", "/") in OTHER_AUTHORS else "self"
             if record["chars"] < args.min_chars:
                 skipped += 1
                 continue

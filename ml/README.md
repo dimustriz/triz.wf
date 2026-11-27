@@ -143,6 +143,8 @@ python eval/collect_situations.py -o data/eval/train.jsonl --days 1100 --skip-da
 python eval/collect_situations.py --creative -o data/eval/test_creative.jsonl --days 365 -n 20 --pages 2
 # перевод на русский и выкладка на triz.wf/lab/ для ручного отбора
 python eval/make_lab.py data/eval/test_creative.jsonl
+# решения с /lab/ → data/eval/creative_review.json; «оставить» → test_creative_final.jsonl (тест),
+# «сомнительно» → explore_creative.jsonl (разведка, без выводов о методе)
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

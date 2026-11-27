@@ -88,18 +88,19 @@ def complete_full(model: str, system: str, user: str):
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     temp = {"temperature": 0}
     try:
-        resp = litellm.completion(model=model, max_tokens=8000, messages=messages, **temp, **extra)
+        # 16k: Claude Sonnet 5.5 writes long analyses and at 8k was cut off before the ИТОГ
+        resp = litellm.completion(model=model, max_tokens=16000, messages=messages, **temp, **extra)
     except litellm.BadRequestError as exc:
         msg = str(exc).lower()
         if "temperature" in msg:  # newer models (Claude Sonnet 5.5) refuse it; use their default
-            resp = litellm.completion(model=model, max_tokens=8000, messages=messages, **extra)
+            resp = litellm.completion(model=model, max_tokens=16000, messages=messages, **extra)
         elif "reasoning is mandatory" in msg:
             # some models (gpt-oss, GPT-6, Gemini 4) cannot turn reasoning off; keep it minimal
             resp = litellm.completion(model=model, max_tokens=16000, messages=messages, **temp,
                                       extra_body={"reasoning": {"effort": "low"}})
         else:
             raise
-    return resp.choices[0].message.content, usage_of(resp), getattr(resp, "model", None)
+    return resp.choices[0].message.content or "", usage_of(resp), getattr(resp, "model", None)
 
 
 def situation_text(s: dict) -> str:

@@ -50,6 +50,10 @@ def read(path: Path) -> list:
     return [json.loads(line) for line in path.open(encoding="utf-8")] if path.exists() else []
 
 
+def has_final(text: str) -> bool:
+    return final_part(text) != (text or "").strip()
+
+
 def judges_for(model_key: str) -> list:
     family = MODELS[model_key][1]
     return [j for j, (_, f) in JUDGES.items() if f != family]
@@ -116,6 +120,8 @@ def gen(args) -> None:
     def work(job):
         s, k, m, _ = job
         text, usage, served = complete_full(MODELS[k][0], METHODS[m], situation_text(s))
+        if not has_final(text):  # the judge sees only the ИТОГ; without it the comparison is not blind
+            raise ValueError(f"no ИТОГ ({usage['out']} tokens out)")
         return {"id": s["id"], "model_key": k, "method": m, "model": MODELS[k][0], "served_model": served,
                 "answer": text, "final": final_part(text), "usage": usage}
 
@@ -220,6 +226,38 @@ def report(args) -> None:
               f"{sum(agree)}/{len(agree)}" + (f" = {sum(agree) / len(agree):.0%}" if agree else ""),
               f"- Судья выбрал одно и то же в обоих порядках показа: "
               f"{sum(consistent)}/{len(consistent)}" + (f" = {sum(consistent) / len(consistent):.0%}" if consistent else "")]
+
+    # length: judges may prefer the longer answer, and a method makes answers longer
+    length = {(a["id"], a["model_key"], a["method"]): len(a["final"]) for a in answers}
+    longer = defaultdict(lambda: [0, 0])
+    for (sid, k, j, p), two in by.items():
+        w = outcome(two, "overall", *p) if len(two) == 2 else 0
+        if not w:
+            continue
+        win, lose = (p[0], p[1]) if w == 1 else (p[1], p[0])
+        lw, ll = length[(sid, k, win)], length[(sid, k, lose)]
+        if abs(lw - ll) >= 0.1 * max(lw, ll):
+            for key in (f"модель {k}", f"судья {j}"):
+                longer[key][0] += lw > ll
+                longer[key][1] += 1
+    lines += ["", "## Влияние длины", "", "Доля побед более длинного ИТОГа (разница длин > 10%):", ""]
+    lines += [f"- {key}: {a}/{n} = {a / n:.0%}" for key, (a, n) in longer.items()]
+    lines += ["", "Перевес метода над A только на парах, где ИТОГи почти одной длины "
+              "(+ — метод лучше; все судьи вместе, описательно):", "",
+              "| Модель | Б, разница < 15% | В, разница < 15% | Б, разница < 30% | В, разница < 30% |", "|---|---|---|---|---|"]
+    for k in MODELS:
+        cells = []
+        for tol in (0.15, 0.30):
+            for m in ("Б", "В"):
+                sc = []
+                for (sid, kk, _, p), two in by.items():
+                    if kk != k or p != tuple(sorted(("A", m))) or len(two) != 2:
+                        continue
+                    la, lm = length[(sid, k, "A")], length[(sid, k, m)]
+                    if abs(la - lm) < tol * max(la, lm):
+                        sc.append(outcome(two, "overall", m, "A"))
+                cells.append(f"{mean(sc):+.2f} ({sc.count(1)}:{sc.count(-1)}, n={len(sc)})" if sc else "—")
+        lines.append(f"| {k} | " + " | ".join([cells[0], cells[1], cells[2], cells[3]]) + " |")
 
     lines += ["", "## Длина ИТОГа (символов, среднее)", "", "| Модель | " + " | ".join(METHODS) + " |",
               "|---|" + "---|" * len(METHODS)]

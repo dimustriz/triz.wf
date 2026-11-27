@@ -10,6 +10,8 @@ web/
 ├── index.html            # каркас страницы
 ├── style.css             # стили
 ├── app.js                # state machine мастера
+├── lab/                  # технический раздел /lab/ (noindex): ручной отбор ситуаций,
+│                         #   данные — ml/eval/make_lab.py → lab/situations.json
 ├── functions/api/solve.js # Pages Function: POST /api/solve
 └── wrangler.toml         # конфиг Pages
 ```

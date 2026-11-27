@@ -139,6 +139,10 @@ pytest tests
 python eval/collect_situations.py -o data/eval/test.jsonl --days 90 -n 50 --pages 2
 python eval/collect_situations.py -o data/eval/train.jsonl --days 1100 --skip-days 120 -n 400 \
     --pages 4 --exclude data/eval/test.jsonl
+# творческие ситуации (текст, дизайн, музыка, фото) — отдельный класс, ветка eval/method_v_creative.md
+python eval/collect_situations.py --creative -o data/eval/test_creative.jsonl --days 365 -n 20 --pages 2
+# перевод на русский и выкладка на triz.wf/lab/ для ручного отбора
+python eval/make_lab.py data/eval/test_creative.jsonl
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

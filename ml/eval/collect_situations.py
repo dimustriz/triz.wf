@@ -97,7 +97,8 @@ PROMPT_CREATIVE = PROMPT + """
 форуме: отношения с заказчиком, обучение и оценка учеников, мотивация и
 дисциплина автора, приёмы работы в программе, нотная запись и
 транспонирование, техника съёмки и оборудование. is_situation=true только
-если затруднение — в самом произведении и его действии на человека.
+если затруднение — в самом произведении и его действии на человека, а
+решение можно описать и оценить словами, не видя и не слыша результата.
 """
 
 
@@ -137,6 +138,7 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_CHECK_MODEL)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--creative", action="store_true", help="Use creative sites (writing, design, music, ...)")
+    parser.add_argument("--sites", nargs="*", help="Only these sites of the chosen set")
     args = parser.parse_args()
 
     import instructor
@@ -148,6 +150,8 @@ def main() -> None:
         exclude |= {json.loads(line)["id"] for line in path.open(encoding="utf-8")}
 
     sites, prompt = (CREATIVE_SITES, PROMPT_CREATIVE) if args.creative else (SITES, PROMPT)
+    if args.sites:
+        sites = {k: v for k, v in sites.items() if k in args.sites}
 
     def judge(q):
         body = clean(q["body"])

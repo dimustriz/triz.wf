@@ -40,7 +40,10 @@ def bootstrap(xs: list, n: int = 10000, seed: int = 1) -> tuple:
 
 
 def analyze(path: Path) -> list:
-    rows = [json.loads(line) for line in path.open(encoding="utf-8")]
+    return analyze_rows([json.loads(line) for line in path.open(encoding="utf-8")])
+
+
+def analyze_rows(rows: list) -> list:
     crits = [c for c in TITLES if c in rows[0]]
     by = defaultdict(list)
     for r in rows:

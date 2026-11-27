@@ -59,7 +59,7 @@ class AuthorVerdict(Response):
 
 RUBRICS = {
     "neutral": (NeutralVerdict, """Ты опытный практик, который помогает людям с реальными проблемами — техническими,
-бытовыми и рабочими. Человек описал ситуацию, ниже два ответа ему. Сравни их с точки
+бытовыми, рабочими и творческими. Человек описал ситуацию, ниже два ответа ему. Сравни их с точки
 зрения этого человека. Не учитывай, какой методикой пользовались авторы ответов, и не
 отдавай предпочтение какой-либо школе решения задач. Длина, структура и уверенный тон —
 не достоинство. Если разницы по критерию нет — tie."""),
@@ -69,20 +69,37 @@ RUBRICS = {
 
 
 def complete(model: str, system: str, user: str) -> str:
+    return complete_full(model, system, user)[0]
+
+
+def usage_of(resp) -> dict:
+    u = getattr(resp, "usage", None)
+    return {"in": getattr(u, "prompt_tokens", 0) or 0, "out": getattr(u, "completion_tokens", 0) or 0}
+
+
+def complete_full(model: str, system: str, user: str):
+    """(text, token usage, model that actually served the request)."""
     import litellm
 
+    litellm.drop_params = True  # e.g. GPT-6 rejects temperature
     extra = {"extra_body": {"thinking": {"type": "disabled"}}} if model.startswith("deepseek/") else {}
     if model.startswith("openrouter/"):
         extra = {"extra_body": {"reasoning": {"enabled": False}}}  # same no-thinking setting for all
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    temp = {"temperature": 0}
     try:
-        resp = litellm.completion(model=model, temperature=0, max_tokens=8000, messages=messages, **extra)
+        resp = litellm.completion(model=model, max_tokens=8000, messages=messages, **temp, **extra)
     except litellm.BadRequestError as exc:
-        if "reasoning is mandatory" not in str(exc).lower():
+        msg = str(exc).lower()
+        if "temperature" in msg:  # newer models (Claude Sonnet 5.5) refuse it; use their default
+            resp = litellm.completion(model=model, max_tokens=8000, messages=messages, **extra)
+        elif "reasoning is mandatory" in msg:
+            # some models (gpt-oss, GPT-6, Gemini 4) cannot turn reasoning off; keep it minimal
+            resp = litellm.completion(model=model, max_tokens=16000, messages=messages, **temp,
+                                      extra_body={"reasoning": {"effort": "low"}})
+        else:
             raise
-        # some models (gpt-oss) cannot turn reasoning off; use their default
-        resp = litellm.completion(model=model, temperature=0, max_tokens=16000, messages=messages)
-    return resp.choices[0].message.content
+    return resp.choices[0].message.content, usage_of(resp), getattr(resp, "model", None)
 
 
 def situation_text(s: dict) -> str:

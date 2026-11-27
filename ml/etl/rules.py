@@ -300,8 +300,10 @@ def _call(client, model: str, response_model, system: str, user: str, raw: bool 
     if model.startswith("deepseek/"):
         # Thinking mode (DeepSeek default) rejects the forced tool_choice instructor uses.
         extra["extra_body"] = {"thinking": {"type": "disabled"}}
+    elif model.startswith("openrouter/"):
+        extra["extra_body"] = {"reasoning": {"enabled": False}}  # same no-thinking setting for all judges
     create = client.chat.completions.create_with_completion if raw else client.chat.completions.create
-    return create(
+    kwargs = dict(
         model=model,
         response_model=response_model,
         max_tokens=16000,  # dense chunks (e.g. АРИЗ text) yield many items
@@ -310,6 +312,18 @@ def _call(client, model: str, response_model, system: str, user: str, raw: bool 
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         **extra,
     )
+    for _ in range(3):
+        try:
+            return create(**kwargs)
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc).lower()
+            if "temperature" in msg and "temperature" in kwargs:
+                kwargs.pop("temperature")  # newer models (Claude Sonnet 5.5) refuse it; use their default
+            elif "reasoning is mandatory" in msg and "extra_body" in kwargs:
+                kwargs["extra_body"] = {"reasoning": {"effort": "low"}}  # cannot be off: keep it minimal
+            else:
+                raise
+    return create(**kwargs)
 
 
 def extract_chunk(client, model: str, article: dict, chunk: str) -> ChunkExtraction:

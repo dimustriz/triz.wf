@@ -153,6 +153,9 @@ python eval/cross.py report data/eval/cross/answers.jsonl data/eval/cross/verdic
 # слепая ручная оценка на triz.wf/lab/blind.html; ключ — data/eval/cross/blind_key.json (не публикуется)
 python eval/make_blind.py make
 python eval/make_blind.py score picks.json
+# слепая оценка постановки задачи (первый пункт ИТОГа) на triz.wf/lab/statements.html
+python eval/statements.py make
+python eval/statements.py score picks.json
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

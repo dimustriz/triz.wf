@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>triz.wf — лаборатория: постановка задачи</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/lab/lab.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-left">
+        <a class="brand" href="/">triz<span>.wf</span></a>
+        <nav class="site-nav" id="site-nav"></nav>
+      </div>
+      <div class="header-actions" id="header-actions"></div>
+    </header>
+
+    <main class="lab lab-wide">
+      <h1>Лаборатория: постановка задачи</h1>
+      <p class="lab-note">
+        Человек описал ситуацию так, как сам её понимает. Ниже три формулировки того, в чём
+        на самом деле его задача. Кто и каким способом их писал — скрыто, порядок случайный.
+        Отметьте лучшую (точнее всего называет то, что ему нужно решить) и худшую. Если мимо
+        все три — отметьте это. Оценки хранятся в этом браузере; в конце нажмите
+        «Скопировать оценки» и пришлите результат.
+      </p>
+
+      <div class="lab-summary">
+        <span id="counts"></span>
+        <button class="lab-copy" id="copy">Скопировать оценки</button>
+        <span id="copied" class="lab-copied" hidden>скопировано</span>
+      </div>
+
+      <div class="lab-bar">
+        <div class="lab-group" id="filters"></div>
+        <div class="lab-group" id="langs"></div>
+      </div>
+
+      <div id="cards"></div>
+    </main>
+
+    <script src="/menu.js"></script>
+    <script src="/lab/statements.js"></script>
+  </body>
+</html>

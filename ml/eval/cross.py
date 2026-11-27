@@ -143,11 +143,13 @@ def judge(args) -> None:
     schema, system = RUBRICS["neutral"]
     crits = [f for f in schema.model_fields if f != "reason"]
     wanted = args.judges or list(JUDGES)
+    # --self: a model judges its own answers (the self-preference check), not part of the main design
+    judges_of = (lambda k: [k] if k in args.self else []) if args.self else (lambda k: [j for j in judges_for(k) if j in wanted])
 
     jobs = [
-        (sid, k, j, first, second, provider(JUDGES[j][0]))
+        (sid, k, j, first, second, provider(MODELS[j][0]))
         for (sid, k), by in finals.items()
-        for j in judges_for(k) if j in wanted
+        for j in judges_of(k)
         for x, y in itertools.combinations(sorted(by), 2)
         for first, second in ((x, y), (y, x))
         if (sid, k, j, first, second) not in done
@@ -157,7 +159,7 @@ def judge(args) -> None:
         sid, k, j, m1, m2, _ = job
         user = (f"Ситуация:\n{situation_text(situations[sid])}\n\n"
                 f"=== Ответ 1 ===\n{finals[(sid, k)][m1]}\n\n=== Ответ 2 ===\n{finals[(sid, k)][m2]}")
-        v, completion = _call(client, JUDGES[j][0], schema, system, user, raw=True)
+        v, completion = _call(client, MODELS[j][0], schema, system, user, raw=True)
         pick = {"1": m1, "2": m2, "tie": "tie"}
         return {"id": sid, "model_key": k, "judge_key": j, "pair": [m1, m2],
                 "served_model": getattr(completion, "model", None), "usage": usage_of(completion),
@@ -189,14 +191,14 @@ def report(args) -> None:
     lines += ["## Перевес «в целом» по моделям и судьям", "",
               "| Модель | Судья | Пара X–Y | X | Y | 0 | Перевес X | 95% ДИ | p |", "|---|---|---|---|---|---|---|---|---|"]
     for k in MODELS:
-        for j in judges_for(k):
+        for j in sorted({v["judge_key"] for v in verdicts if v["model_key"] == k}, key=lambda j: (j == k, j)):
             rows = [v for v in verdicts if v["model_key"] == k and v["judge_key"] == j]
             if not rows:
                 continue
             for r in analyze_rows(rows):
                 if r["crit"] != "overall":
                     continue
-                lines.append(f"| {k} | {j} | {r['x']}–{r['y']} | {r['wins']} | {r['losses']} | {r['zero']} | "
+                lines.append(f"| {k} | {j + (' (сам)' if j == k else '')} | {r['x']}–{r['y']} | {r['wins']} | {r['losses']} | {r['zero']} | "
                              f"{r['margin']:+.2f} | [{r['ci'][0]:+.2f}; {r['ci'][1]:+.2f}] | {r['p']:.3f} |")
 
     # per class, pooled over models and judges (units are not independent: descriptive only)
@@ -274,7 +276,7 @@ def report(args) -> None:
               "| ответы | " + " | ".join(f"${cost([a for a in answers if a['model_key'] == k], 'model_key'):.2f}" for k in MODELS)
               + f" | ${gen_cost:.2f} |",
               "| судьи | " + " | ".join(f"${cost([v for v in verdicts if v['judge_key'] == k], 'judge_key'):.2f}"
-                                    if k in JUDGES else "—" for k in MODELS) + f" | ${judge_cost:.2f} |",
+                                    if any(v["judge_key"] == k for v in verdicts) else "—" for k in MODELS) + f" | ${judge_cost:.2f} |",
               "", f"На ситуацию: ${(gen_cost + judge_cost) / n:.2f}; на все {len(situations)} — "
               f"≈ ${(gen_cost + judge_cost) / n * len(situations):.0f}.", ""]
     args.output.write_text("\n".join(lines), encoding="utf-8")
@@ -296,6 +298,8 @@ def main() -> None:
     j.add_argument("-o", "--output", type=Path, required=True)
     j.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
     j.add_argument("--judges", nargs="+", choices=list(JUDGES))
+    j.add_argument("--self", nargs="+", choices=list(MODELS), default=[],
+                   help="Instead: these models judge their own answers (self-preference check)")
     j.add_argument("--workers", type=int, default=5)
     r = sub.add_parser("report")
     r.add_argument("answers", type=Path)

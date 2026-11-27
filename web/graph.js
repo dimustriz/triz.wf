@@ -11,6 +11,11 @@
   var DARK_DOT = '#6fbaff';
   var LIGHT_DOT = '#47617f';
   var DOT_COLOR = DARK_DOT;
+  // Faces get a stronger colour than the background: faint translucent dots wash
+  // out on HDR / high-brightness displays, especially in the light theme.
+  var DARK_FACE = '#8fd0ff';
+  var LIGHT_FACE = '#1d3a5f';
+  var FACE_COLOR = DARK_FACE;
   var DARK_EDGE = '111, 186, 255';
   var LIGHT_EDGE = '71, 97, 127';
   var EDGE_RGB = DARK_EDGE;
@@ -243,12 +248,12 @@
         var isFeature = p.kind === 1;
         var dSize = (isFeature ? f.scale * 0.62 : f.scale * 0.42) * (1 + depth * 0.2);
         var dAlpha = isFeature
-          ? Math.min(1, 0.85 + (depth + 1) * 0.08)
-          : Math.min(0.6, 0.28 + (depth + 1) * 0.16);
+          ? Math.min(1, 0.9 + (depth + 1) * 0.05)
+          : Math.min(0.85, 0.45 + (depth + 1) * 0.2);
         var size = 1.6 + (dSize - 1.6) * ff;
         var alpha = 0.45 + (dAlpha - 0.45) * ff;
 
-        ctx.fillStyle = DOT_COLOR;
+        ctx.fillStyle = ff > 0.05 ? FACE_COLOR : DOT_COLOR;
         ctx.globalAlpha = alpha;
         ctx.beginPath();
         ctx.arc(dx, dy, size, 0, Math.PI * 2);
@@ -362,6 +367,7 @@
 
   function setTheme(mode) {
     DOT_COLOR = mode === 'light' ? LIGHT_DOT : DARK_DOT;
+    FACE_COLOR = mode === 'light' ? LIGHT_FACE : DARK_FACE;
     EDGE_RGB = mode === 'light' ? LIGHT_EDGE : DARK_EDGE;
   }
   setTheme((document.documentElement.getAttribute('data-theme') || 'dark') === 'light' ? 'light' : 'dark');

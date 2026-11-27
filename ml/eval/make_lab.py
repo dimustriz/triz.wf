@@ -38,6 +38,28 @@ PROMPT = """\
 """
 
 
+def translate_all(situations: list, cache_path: Path, model: str = DEFAULT_CHECK_MODEL, workers: int = 5) -> dict:
+    """Russian title/text for every situation, cached by id: {id: {"title", "text"}}."""
+    import instructor
+    import litellm
+
+    client = instructor.from_litellm(litellm.completion)
+    cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    todo = [s for s in situations if s["id"] not in cache]
+
+    def translate(s):
+        t = _call(client, model, Translation, PROMPT, f"Заголовок: {s['title']}\n\n{s['text']}")
+        return s["id"], {"title": t.title, "text": t.text}
+
+    with ThreadPoolExecutor(workers) as tp:
+        for sid, tr in tp.map(translate, todo):
+            cache[sid] = tr
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(todo)} translated")
+    return cache
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("inputs", type=Path, nargs="+", help="Situation files (eval/collect_situations.py)")
@@ -46,34 +68,18 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=5)
     args = parser.parse_args()
 
-    import instructor
-    import litellm
-
-    client = instructor.from_litellm(litellm.completion)
-    cache = json.loads(args.cache.read_text(encoding="utf-8")) if args.cache.exists() else {}
-
     sets = []
     for path in args.inputs:
         rows = [json.loads(line) for line in path.open(encoding="utf-8")]
         sets.append({"name": path.stem, "situations": rows})
-    todo = [s for st in sets for s in st["situations"] if s["id"] not in cache]
-
-    def translate(s):
-        t = _call(client, args.model, Translation, PROMPT, f"Заголовок: {s['title']}\n\n{s['text']}")
-        return s["id"], {"title": t.title, "text": t.text}
-
-    with ThreadPoolExecutor(args.workers) as tp:
-        for sid, tr in tp.map(translate, todo):
-            cache[sid] = tr
-    args.cache.parent.mkdir(parents=True, exist_ok=True)
-    args.cache.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    cache = translate_all([s for st in sets for s in st["situations"]], args.cache, args.model, args.workers)
 
     for st in sets:
         for s in st["situations"]:
             s["title_ru"], s["text_ru"] = cache[s["id"]]["title"], cache[s["id"]]["text"]
     WEB.mkdir(parents=True, exist_ok=True)
     (WEB / "situations.json").write_text(json.dumps(sets, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{len(todo)} translated, {sum(len(st['situations']) for st in sets)} situations -> {WEB / 'situations.json'}")
+    print(f"{sum(len(st['situations']) for st in sets)} situations -> {WEB / 'situations.json'}")
 
 
 if __name__ == "__main__":

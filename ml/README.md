@@ -145,6 +145,14 @@ python eval/collect_situations.py --creative -o data/eval/test_creative.jsonl --
 python eval/make_lab.py data/eval/test_creative.jsonl
 # решения с /lab/ → data/eval/creative_review.json; «оставить» → test_creative_final.jsonl (тест),
 # «сомнительно» → explore_creative.jsonl (разведка, без выводов о методе)
+# перекрёстный эксперимент: 5 семейств моделей × 3 способа, судьи чужих семейств
+python eval/cross.py prepare
+python eval/cross.py gen   data/eval/cross/situations.jsonl -o data/eval/cross/answers.jsonl
+python eval/cross.py judge data/eval/cross/answers.jsonl -o data/eval/cross/verdicts.jsonl
+python eval/cross.py report data/eval/cross/answers.jsonl data/eval/cross/verdicts.jsonl -o data/eval/cross/report.md
+# слепая ручная оценка на triz.wf/lab/blind.html; ключ — data/eval/cross/blind_key.json (не публикуется)
+python eval/make_blind.py make
+python eval/make_blind.py score picks.json
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

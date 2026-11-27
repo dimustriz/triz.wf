@@ -66,3 +66,12 @@
   background: var(--bg-input); border: 1px solid var(--line-bright); border-radius: 8px; padding: 0.4rem 0.6rem;
 }
 .verdict textarea::placeholder { color: var(--placeholder); }
+
+.lab-wide { width: min(84rem, 100% - 2rem); }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.75rem 0 1rem; }
+@media (max-width: 900px) { .answers { grid-template-columns: 1fr; } }
+.answer {
+  background: var(--bg-input); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 1rem;
+}
+.answer h3 { font: 600 0.95rem var(--font-head); margin: 0 0 0.5rem; color: var(--cyan); }
+.answer .text { white-space: pre-wrap; font-size: 0.95rem; margin: 0; }

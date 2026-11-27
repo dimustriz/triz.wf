@@ -37,6 +37,8 @@ OTHER_AUTHORS = {
     "works/ws72.html",  # Н. Н. Матвиенко
     "works/ws86.html",  # Геннадий Горелик
     "works/ws97.html",  # А. В. Лимаренко
+    "data/w98.html",  # А. Молдавер, аннотация к «Анатомии сюжета»
+    "data/w102.html",  # А. Молдавер, ответ на отзыв автора (w101)
 }
 EXCLUDE_SUBSTRINGS = ("/galleria/",)
 

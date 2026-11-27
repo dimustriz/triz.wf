@@ -14,6 +14,8 @@ undesired effect from homework, calculations and "how do I do X in software".
     python eval/collect_situations.py -o data/eval/test.jsonl --days 90 -n 50 --pages 2
     # training set: older questions, disjoint by date and id
     python eval/collect_situations.py -o data/eval/train.jsonl --days 1100 --skip-days 120 -n 400 --pages 4 --exclude data/eval/test.jsonl
+    # creative tasks (text, design, music, photo, fictional worlds), a separate class
+    python eval/collect_situations.py --creative -o data/eval/test_creative.jsonl --days 365 -n 20 --pages 2
 """
 
 from __future__ import annotations
@@ -47,6 +49,13 @@ SITES = {
     "pm": "business",
     "workplace": "business",
 }
+CREATIVE_SITES = {
+    "writing": "creative",
+    "graphicdesign": "creative",
+    "music": "creative",
+    "photo": "creative",
+    "worldbuilding": "creative",
+}
 API = "https://api.stackexchange.com/2.3/questions"
 
 
@@ -75,6 +84,20 @@ class Verdict(Response):
 PROMPT = """\
 Оцени вопрос с форума: годится ли он как сырая реальная ситуация для проверки
 метода постановки задач. Нужны ситуации из жизни, где что-то идёт не так.
+"""
+
+PROMPT_CREATIVE = PROMPT + """
+Это творческий форум (текст, дизайн, музыка, фото, вымышленные миры). Здесь
+нежелательное явление — работа не производит нужного эффекта на читателя,
+зрителя или слушателя, или одно требование к ней мешает другому («нужно,
+чтобы X, но тогда Y»). Не годятся: вопросы о грамматике, правилах, ценах,
+программах и форматах файлов, просьбы оценить готовую работу без затруднения,
+а также правдоподобие вымысла («может ли существовать…»), где ответ надо
+найти, а не придумать. Не годятся и нетворческие затруднения на творческом
+форуме: отношения с заказчиком, обучение и оценка учеников, мотивация и
+дисциплина автора, приёмы работы в программе, нотная запись и
+транспонирование, техника съёмки и оборудование. is_situation=true только
+если затруднение — в самом произведении и его действии на человека.
 """
 
 
@@ -113,6 +136,7 @@ def main() -> None:
     parser.add_argument("-n", type=int, default=15, help="Situations to keep")
     parser.add_argument("--model", default=DEFAULT_CHECK_MODEL)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--creative", action="store_true", help="Use creative sites (writing, design, music, ...)")
     args = parser.parse_args()
 
     import instructor
@@ -123,16 +147,18 @@ def main() -> None:
     for path in args.exclude:
         exclude |= {json.loads(line)["id"] for line in path.open(encoding="utf-8")}
 
+    sites, prompt = (CREATIVE_SITES, PROMPT_CREATIVE) if args.creative else (SITES, PROMPT)
+
     def judge(q):
         body = clean(q["body"])
         try:
-            return q, body, _call(client, args.model, Verdict, PROMPT, f"Заголовок: {html.unescape(q['title'])}\n\n{body}")
+            return q, body, _call(client, args.model, Verdict, prompt, f"Заголовок: {html.unescape(q['title'])}\n\n{body}")
         except Exception as exc:  # noqa: BLE001
             print(f"skip {q['link']}: {exc}", file=sys.stderr)
             return q, body, None
 
     pool = []
-    for site, mode in SITES.items():
+    for site, mode in sites.items():
         questions = [q for q in fetch(site, args.days, args.pages, args.skip_days)
                      if 300 <= len(clean(q["body"])) <= 4000 and f"{site}-{q['question_id']}" not in exclude]
         kept = 0
@@ -152,8 +178,8 @@ def main() -> None:
 
     rng = random.Random(args.seed)
     by_mode = {}
-    for s in pool:
-        by_mode.setdefault(s["mode"], []).append(s)
+    for s in pool:  # creative: all one mode, so balance by site
+        by_mode.setdefault(s["site"] if args.creative else s["mode"], []).append(s)
     for group in by_mode.values():
         rng.shuffle(group)
     picked = []

@@ -153,6 +153,10 @@ python eval/cross.py report data/eval/cross/answers.jsonl data/eval/cross/verdic
 # слепая ручная оценка на triz.wf/lab/blind.html; ключ — data/eval/cross/blind_key.json (не публикуется)
 python eval/make_blind.py make
 python eval/make_blind.py score picks.json
+# второй набор: дешёвая модель против дорогой (без метода) и 9B без метода против дообученной;
+# страница triz.wf/lab/blind?set=models
+python eval/make_blind.py make2
+python eval/make_blind.py score2 picks.json
 # слепая оценка постановки задачи (первый пункт ИТОГа) на triz.wf/lab/statements.html
 python eval/statements.py make
 python eval/statements.py score picks.json

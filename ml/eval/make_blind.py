@@ -28,6 +28,7 @@ from make_lab import WEB, translate_all  # noqa: E402
 
 PAIRS = [("A", "Б"), ("A", "В"), ("Б", "В")]
 KEY = DATA / "blind_key.json"
+KEY2 = DATA / "blind2_key.json"
 
 
 def tidy(final: str) -> str:
@@ -74,6 +75,63 @@ def make(args) -> None:
     print(f"{len(page)} pairs ({sum(1 for v in used.values() if v)} situations) -> {WEB / 'blind.json'}; key -> {KEY}")
 
 
+def make2(args) -> None:
+    """Second set: cheap vs expensive model (no method), and 9B plain vs 9B fine-tuned on method В."""
+    cross = {(a["id"], a["model_key"], a["method"]): a["final"] for a in read(DATA / "answers.jsonl")}
+    nine = {(r["id"], r["method"]): r for r in read(Path("data/eval/test_answers.jsonl"))}
+    situations = {s["id"]: s for s in read(DATA / "situations.jsonl")}
+    rng = random.Random(args.seed)
+    ids = sorted(situations)
+    rng.shuffle(ids)
+    shown = {v["id"] for v in json.loads(KEY.read_text(encoding="utf-8")).values()} if KEY.exists() else set()
+    ids.sort(key=lambda sid: sid in shown)  # prefer situations not seen in the first set
+    items = []  # (sid, kind, label1, text1, label2, text2)
+    for expensive, n in (("claude", 8), ("gpt", 7)):
+        for sid in [i for i in ids if (i, "deepseek", "A") in cross and (i, expensive, "A") in cross
+                    and i not in {x[0] for x in items}][:n]:
+            items.append((sid, "models", "deepseek", cross[(sid, "deepseek", "A")], expensive, cross[(sid, expensive, "A")]))
+    ok = lambda r: r and r["final"] != r["answer"].strip()  # noqa: E731  (has an ИТОГ)
+    for sid in [i for i in ids if ok(nine.get((i, "0"))) and ok(nine.get((i, "В-ft")))
+                and i not in {x[0] for x in items}][: args.ft]:
+        items.append((sid, "ft", "9B", nine[(sid, "0")]["final"], "9B-В-ft", nine[(sid, "В-ft")]["final"]))
+    rng.shuffle(items)
+
+    tr = translate_all([situations[sid] for sid in {x[0] for x in items}], Path("data/eval/translations.json"))
+    page, key = [], {}
+    for n, (sid, kind, l1, t1, l2, t2) in enumerate(items, 1):
+        if rng.random() < 0.5:
+            l1, t1, l2, t2 = l2, t2, l1, t1
+        pid = f"m{n:02d}"
+        s = situations[sid]
+        key[pid] = {"id": sid, "kind": kind, "first": l1, "second": l2, "mode": s["mode"]}
+        page.append({"pid": pid, "title_ru": tr[sid]["title"], "text_ru": tr[sid]["text"], "title": s["title"],
+                     "text": s["text"], "link": s["link"], "author": s.get("author"), "license": s.get("license"),
+                     "a1": tidy(t1), "a2": tidy(t2)})
+    KEY2.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / "blind-models.json").write_text(json.dumps(page, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(page)} pairs -> {WEB / 'blind-models.json'}; key -> {KEY2}")
+
+
+def score2(args) -> None:
+    key = json.loads(KEY2.read_text(encoding="utf-8"))
+    picks = json.loads(args.picks.read_text(encoding="utf-8"))
+    tally = defaultdict(lambda: defaultdict(int))
+    for pid, p in picks.items():
+        k = key[pid]
+        pick = p.get("pick")
+        who = {"1": k["first"], "2": k["second"]}.get(pick, {"tie": "равно", "bad": "оба бесполезны"}.get(pick))
+        if who:
+            group = f"{k['first']} / {k['second']}" if k["kind"] == "ft" else \
+                "deepseek / " + (k["second"] if k["first"] == "deepseek" else k["first"])
+            tally[" / ".join(sorted(group.split(" / ")))][who] += 1
+    lines = ["# Слепая оценка: дешёвая модель против дорогой; 9B без метода против дообученной", ""]
+    for g, c in tally.items():
+        lines.append(f"- {g}: " + ", ".join(f"{w} {n}" for w, n in sorted(c.items())))
+    out = DATA / "blind2_score.md"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+
+
 def score(args) -> None:
     key = json.loads(KEY.read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
@@ -115,8 +173,13 @@ def main() -> None:
     m.add_argument("--seed", type=int, default=7)
     s = sub.add_parser("score")
     s.add_argument("picks", type=Path)
+    m2 = sub.add_parser("make2", help="Cheap vs expensive model; 9B plain vs fine-tuned")
+    m2.add_argument("--ft", type=int, default=10, help="9B pairs")
+    m2.add_argument("--seed", type=int, default=13)
+    s2 = sub.add_parser("score2")
+    s2.add_argument("picks", type=Path)
     args = parser.parse_args()
-    {"make": make, "score": score}[args.cmd](args)
+    {"make": make, "score": score, "make2": make2, "score2": score2}[args.cmd](args)
 
 
 if __name__ == "__main__":

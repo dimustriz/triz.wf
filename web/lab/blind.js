@@ -1,6 +1,9 @@
 // Blind pairwise review: pick the more useful answer, export picks as JSON.
 (function () {
-  var KEY = 'triz-lab-blind';
+  // ?set=models loads blind-models.json; each set keeps its own picks
+  var SET = (new URLSearchParams(location.search).get('set') || '').replace(/[^a-z0-9-]/g, '');
+  var KEY = 'triz-lab-blind' + (SET ? '-' + SET : '');
+  var DATA_URL = '/lab/blind' + (SET ? '-' + SET : '') + '.json';
   var PICKS = [
     { id: '1', label: 'Лучше ответ 1' },
     { id: '2', label: 'Лучше ответ 2' },
@@ -112,10 +115,10 @@
     else prompt('Скопируйте:', text);
   };
 
-  fetch('/lab/blind.json', { cache: 'no-store' })
+  fetch(DATA_URL, { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (data) { pairs = data; render(); })
     .catch(function () {
-      document.getElementById('cards').innerHTML = '<p class="lab-note">Не удалось загрузить blind.json.</p>';
+      document.getElementById('cards').innerHTML = '<p class="lab-note">Не удалось загрузить ' + DATA_URL + '.</p>';
     });
 })();

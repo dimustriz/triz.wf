@@ -28,6 +28,7 @@ from make_lab import WEB, translate_all  # noqa: E402
 from prompts import METHODS  # noqa: E402
 
 KEY = DATA / "statements_key.json"
+KEY1 = DATA / "statements_stage1_key.json"
 # a short label only: «1) **В чём настоящая задача:**», «Настоящая задача.»; not «Задача не в том, чтобы…»
 LABEL = re.compile(r"^\W*(1\s*[).]\s*)?\**\s*(в\s+ч[её]м,?\s+(по-\w+,?\s+)?)?(настоящая\s+)?задача"
                    r"[^:.?\n]{0,12}([:.?]\**|\**\s*\n)\s*", re.I)
@@ -94,8 +95,43 @@ def make(args) -> None:
           f"statements taken as first paragraph (no numbered item): {fallback}/{3 * len(page)}")
 
 
+def tidy_statement(text: str) -> str:
+    lines = [ln.rstrip() for ln in text.splitlines()
+             if not re.fullmatch(r"\s*([-*_]\s*){3,}", ln) and not re.fullmatch(r"\W*ПОСТАНОВКА\W*", ln)]
+    body = re.sub(r"^\W*ПОСТАНОВКА\W*\s*", "", "\n".join(lines).strip())
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"^\s*#+\s*", "", body, flags=re.M)).strip()
+
+
+def make1(args) -> None:
+    """Stage 1: statements written without solutions (cross.py gen --stage statement)."""
+    rows = defaultdict(dict)
+    for r in read(args.answers):
+        rows[(r["id"], r["model_key"])][r["method"]] = r["final"]
+    old = json.loads(KEY.read_text(encoding="utf-8"))
+    ids = [v["id"] for v in old.values()]  # the same situations as the first statements page
+    situations = {s["id"]: s for s in read(DATA / "situations.jsonl")}
+    models = sorted({k for _, k in rows})
+    rng = random.Random(args.seed)
+    tr = translate_all([situations[i] for i in ids], Path("data/eval/translations.json"))
+    page, key = [], {}
+    for n, sid in enumerate(ids):
+        k = next(models[(n + i) % len(models)] for i in range(len(models))
+                 if len(rows[(sid, models[(n + i) % len(models)])]) == len(METHODS))
+        order = list(METHODS)
+        rng.shuffle(order)
+        cid = f"t{n + 1:02d}"
+        s = situations[sid]
+        key[cid] = {"id": sid, "model_key": k, "order": order, "mode": s["mode"]}
+        page.append({"cid": cid, "title_ru": tr[sid]["title"], "text_ru": tr[sid]["text"], "title": s["title"],
+                     "text": s["text"], "link": s["link"], "author": s.get("author"), "license": s.get("license"),
+                     "options": [tidy_statement(rows[(sid, k)][m]) for m in order]})
+    KEY1.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / "statements-stage1.json").write_text(json.dumps(page, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(page)} situations -> {WEB / 'statements-stage1.json'}; key -> {KEY1}")
+
+
 def score(args) -> None:
-    key = json.loads(KEY.read_text(encoding="utf-8"))
+    key = json.loads((KEY1 if args.stage1 else KEY).read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
     best, worst, shown = defaultdict(int), defaultdict(int), defaultdict(int)
     none = 0
@@ -124,7 +160,7 @@ def score(args) -> None:
     for g, by in groups.items():
         lines.append(f"| {g} | " + " | ".join(f"{by[m][0]}/{by[m][1]}" for m in METHODS) + " | "
                      + " | ".join(f"{(by[m][0] - by[m][1]) / by[m][2]:+.2f}" if by[m][2] else "—" for m in METHODS) + " |")
-    out = DATA / "statements_score.md"
+    out = DATA / ("statements_stage1_score.md" if args.stage1 else "statements_score.md")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
@@ -137,8 +173,12 @@ def main() -> None:
     m.add_argument("--seed", type=int, default=11)
     s = sub.add_parser("score")
     s.add_argument("picks", type=Path)
+    s.add_argument("--stage1", action="store_true", help="Score the stage-1 page")
+    m1 = sub.add_parser("make1", help="Stage 1: statements without solutions")
+    m1.add_argument("--answers", type=Path, default=DATA / "stage1.jsonl")
+    m1.add_argument("--seed", type=int, default=17)
     args = parser.parse_args()
-    {"make": make, "score": score}[args.cmd](args)
+    {"make": make, "score": score, "make1": make1}[args.cmd](args)
 
 
 if __name__ == "__main__":

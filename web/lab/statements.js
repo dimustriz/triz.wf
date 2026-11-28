@@ -1,6 +1,9 @@
 // Blind review of problem statements: pick the best and the worst of three.
 (function () {
-  var KEY = 'triz-lab-statements';
+  // ?set=stage1 loads statements-stage1.json; each set keeps its own picks
+  var SET = (new URLSearchParams(location.search).get('set') || '').replace(/[^a-z0-9-]/g, '');
+  var KEY = 'triz-lab-statements' + (SET ? '-' + SET : '');
+  var DATA_URL = '/lab/statements' + (SET ? '-' + SET : '') + '.json';
   var FILTERS = [
     { id: 'all', label: 'Все' },
     { id: 'none', label: 'Без оценки' },
@@ -117,10 +120,10 @@
     else prompt('Скопируйте:', text);
   };
 
-  fetch('/lab/statements.json', { cache: 'no-store' })
+  fetch(DATA_URL, { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (data) { cards = data; render(); })
     .catch(function () {
-      document.getElementById('cards').innerHTML = '<p class="lab-note">Не удалось загрузить statements.json.</p>';
+      document.getElementById('cards').innerHTML = '<p class="lab-note">Не удалось загрузить ' + DATA_URL + '.</p>';
     });
 })();

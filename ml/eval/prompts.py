@@ -79,3 +79,36 @@ METHODS = {"A": METHOD_A, "Б": METHOD_B, "В": METHOD_V}
 def final_part(text: str) -> str:
     m = re.search(r"(?m)^\W*ИТОГ\W*$|^\W*ИТОГ\b", text)
     return text[m.start():].strip() if m else text.strip()
+
+
+# Stage 1 of the two-stage protocol: the problem statement only, no solutions.
+# Same output block for every method, so a reader cannot tell the method by format.
+STATEMENT_FINAL = """
+Решений не предлагай: ни способов, ни советов, ни средств — остановись на постановке задачи.
+В конце обязательно напиши раздел, начинающийся строкой «ПОСТАНОВКА», простыми словами,
+без терминов какой-либо методики, ровно в таком виде:
+1) Нежелательное явление: что именно и для кого нежелательно (одна-две фразы).
+2) Противоречие:
+   Если …, то …, но …
+   Если [противоположное], то …, но …
+3) Задача: одна фраза — чего нужно добиться, без указания способа.
+Отвечай по-русски.
+"""
+
+STATEMENT_A = """Ты опытный консультант в той области, к которой относится ситуация
+(техника, быт, работа, продукт, литература и другое творчество). Человек описал свою
+ситуацию так, как сам её понимает. Разберись, что на самом деле его затрудняет, и
+сформулируй его задачу.""" + STATEMENT_FINAL
+
+# classical TRIZ up to the physical contradiction; method В up to «one task»
+STATEMENT_B = METHOD_B.split("\n4. Идеальный")[0].rstrip() + """
+4. Идеальный конечный результат: икс-элемент сам устраняет вредное действие, не усложняя систему.
+5. Физическое противоречие: элемент должен иметь свойство П и анти-П.""" + STATEMENT_FINAL
+STATEMENT_V = METHOD_V.split("\n7. ")[0].rstrip() + STATEMENT_FINAL
+
+STATEMENT_METHODS = {"A": STATEMENT_A, "Б": STATEMENT_B, "В": STATEMENT_V}
+
+
+def statement_part(text: str) -> str:
+    m = re.search(r"(?m)^\W*ПОСТАНОВКА\W*$|^\W*ПОСТАНОВКА\b", text or "")
+    return text[m.start():].strip() if m else (text or "").strip()

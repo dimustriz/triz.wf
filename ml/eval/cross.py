@@ -20,6 +20,7 @@ import argparse
 import itertools
 import json
 import random
+import re
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -28,7 +29,7 @@ from statistics import mean
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import analyze_rows  # noqa: E402
-from prompts import METHODS, final_part  # noqa: E402
+from prompts import METHODS, STATEMENT_METHODS, final_part, statement_part  # noqa: E402
 from run_methods import RUBRICS, _call, complete_full, is_fatal, situation_text, usage_of  # noqa: E402
 
 # key: (litellm model id, family)
@@ -117,13 +118,18 @@ def gen(args) -> None:
     jobs = [(s, k, m, provider(MODELS[k][0])) for s in situations for k in keys for m in METHODS
             if (s["id"], k, m) not in done]
 
+    # --stage statement: stage 1 of the two-stage protocol, the problem statement only
+    prompts, part = (STATEMENT_METHODS, statement_part) if args.stage == "statement" else (METHODS, final_part)
+
     def work(job):
         s, k, m, _ = job
-        text, usage, served = complete_full(MODELS[k][0], METHODS[m], situation_text(s))
-        if not has_final(text):  # the judge sees only the ИТОГ; without it the comparison is not blind
-            raise ValueError(f"no ИТОГ ({usage['out']} tokens out)")
+        text, usage, served = complete_full(MODELS[k][0], prompts[m], situation_text(s))
+        final = part(text)
+        found = final != (text or "").strip() or re.match(r"\W*(ИТОГ|ПОСТАНОВКА)", final)
+        if not found:  # the reader sees only the final block; without it nothing is blind
+            raise ValueError(f"no final block ({usage['out']} tokens out)")
         return {"id": s["id"], "model_key": k, "method": m, "model": MODELS[k][0], "served_model": served,
-                "answer": text, "final": final_part(text), "usage": usage}
+                "stage": args.stage, "answer": text, "final": final, "usage": usage}
 
     run_jobs(jobs, work, args.output, args.workers)
 
@@ -293,6 +299,8 @@ def main() -> None:
     g.add_argument("-o", "--output", type=Path, required=True)
     g.add_argument("--models", nargs="+", choices=list(MODELS))
     g.add_argument("--workers", type=int, default=5)
+    g.add_argument("--stage", choices=["answer", "statement"], default="answer",
+                   help="statement: the problem statement only, no solutions (stage 1)")
     j = sub.add_parser("judge")
     j.add_argument("input", type=Path)
     j.add_argument("-o", "--output", type=Path, required=True)

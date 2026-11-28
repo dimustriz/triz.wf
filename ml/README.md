@@ -160,6 +160,12 @@ python eval/make_blind.py score2 picks.json
 # слепая оценка постановки задачи (первый пункт ИТОГа) на triz.wf/lab/statements.html
 python eval/statements.py make
 python eval/statements.py score picks.json
+# двухэтапный протокол, этап 1: только постановка (НЯ → «Если — то — но» ×2 → задача), без решений;
+# страница triz.wf/lab/statements?set=stage1
+python eval/cross.py gen data/eval/cross/stage1_situations.jsonl -o data/eval/cross/stage1.jsonl \
+    --stage statement --models deepseek gpt qwen
+python eval/statements.py make1
+python eval/statements.py score --stage1 picks.json
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

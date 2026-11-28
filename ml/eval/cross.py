@@ -115,7 +115,8 @@ def gen(args) -> None:
     situations = read(args.input)
     done = {(r["id"], r["model_key"], r["method"]) for r in read(args.output)}
     keys = args.models or list(MODELS)
-    jobs = [(s, k, m, provider(MODELS[k][0])) for s in situations for k in keys for m in METHODS
+    methods = args.methods or list(METHODS)
+    jobs = [(s, k, m, provider(MODELS[k][0])) for s in situations for k in keys for m in methods
             if (s["id"], k, m) not in done]
 
     # --stage statement: stage 1 of the two-stage protocol, the problem statement only
@@ -299,6 +300,7 @@ def main() -> None:
     g.add_argument("-o", "--output", type=Path, required=True)
     g.add_argument("--models", nargs="+", choices=list(MODELS))
     g.add_argument("--workers", type=int, default=5)
+    g.add_argument("--methods", nargs="+", help="Subset of methods, e.g. A2 (statement format v2)")
     g.add_argument("--stage", choices=["answer", "statement"], default="answer",
                    help="statement: the problem statement only, no solutions (stage 1)")
     j = sub.add_parser("judge")

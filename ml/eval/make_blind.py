@@ -29,6 +29,7 @@ from make_lab import WEB, translate_all  # noqa: E402
 PAIRS = [("A", "Б"), ("A", "В"), ("Б", "В")]
 KEY = DATA / "blind_key.json"
 KEY2 = DATA / "blind2_key.json"
+KEY3 = DATA / "blind3_key.json"
 
 
 def tidy(final: str) -> str:
@@ -132,6 +133,46 @@ def score2(args) -> None:
     print("\n".join(lines))
 
 
+def make3(args) -> None:
+    """Statement format v1 vs v2 (no method), the same working model per situation as on stage 1."""
+    from statements import KEY1, tidy_statement
+
+    rows = {(r["id"], r["model_key"], r["method"]): r["final"] for r in read(DATA / "stage1.jsonl")}
+    stage1 = json.loads(KEY1.read_text(encoding="utf-8"))
+    situations = {s["id"]: s for s in read(DATA / "situations.jsonl")}
+    rng = random.Random(args.seed)
+    tr = translate_all([situations[v["id"]] for v in stage1.values()], Path("data/eval/translations.json"))
+    page, key = [], {}
+    for cid, v in stage1.items():
+        sid, k = v["id"], v["model_key"]
+        if (sid, k, "A") not in rows or (sid, k, "A2") not in rows:
+            continue
+        first, second = ("A", "A2") if rng.random() < 0.5 else ("A2", "A")
+        pid = "v" + cid[1:]
+        s = situations[sid]
+        key[pid] = {"id": sid, "model_key": k, "first": first, "second": second, "mode": s["mode"]}
+        page.append({"pid": pid, "title_ru": tr[sid]["title"], "text_ru": tr[sid]["text"], "title": s["title"],
+                     "text": s["text"], "link": s["link"], "author": s.get("author"), "license": s.get("license"),
+                     "a1": tidy_statement(rows[(sid, k, first)]), "a2": tidy_statement(rows[(sid, k, second)])})
+    KEY3.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / "blind-v2.json").write_text(json.dumps(page, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(page)} pairs -> {WEB / 'blind-v2.json'}; key -> {KEY3}")
+
+
+def score3(args) -> None:
+    key = json.loads(KEY3.read_text(encoding="utf-8"))
+    picks = json.loads(args.picks.read_text(encoding="utf-8"))
+    tally = defaultdict(int)
+    for pid, p in picks.items():
+        k = key[pid]
+        who = {"1": k["first"], "2": k["second"]}.get(p.get("pick"), {"tie": "равно", "bad": "обе мимо"}.get(p.get("pick")))
+        if who:
+            tally[{"A": "версия 1", "A2": "версия 2"}.get(who, who)] += 1
+    line = ", ".join(f"{w}: {n}" for w, n in sorted(tally.items()))
+    (DATA / "blind3_score.md").write_text(f"# Постановка: версия 1 против версии 2\n\n{line}\n", encoding="utf-8")
+    print(line)
+
+
 def score(args) -> None:
     key = json.loads(KEY.read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
@@ -178,8 +219,12 @@ def main() -> None:
     m2.add_argument("--seed", type=int, default=13)
     s2 = sub.add_parser("score2")
     s2.add_argument("picks", type=Path)
+    m3 = sub.add_parser("make3", help="Statement format v1 vs v2")
+    m3.add_argument("--seed", type=int, default=19)
+    s3 = sub.add_parser("score3")
+    s3.add_argument("picks", type=Path)
     args = parser.parse_args()
-    {"make": make, "score": score, "make2": make2, "score2": score2}[args.cmd](args)
+    {"make": make, "score": score, "make2": make2, "score2": score2, "make3": make3, "score3": score3}[args.cmd](args)
 
 
 if __name__ == "__main__":

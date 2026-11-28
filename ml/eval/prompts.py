@@ -142,3 +142,34 @@ STATEMENT_FINAL_V2 = """
 
 STATEMENT_A2 = STATEMENT_A.split(STATEMENT_FINAL)[0] + STATEMENT_FINAL_V2
 STATEMENT_METHODS["A2"] = STATEMENT_A2
+
+
+# Stage 1, «the system asks»: a draft statement (format v1) plus 2–3 questions to the asker.
+# The question rules come from the corpus (ee16 2021, С108: a list of questions is systemic
+# only if they depend on each other within one process, «always short, two-three points»;
+# ws64 2010: start from the undesired effect, not the description; ee12/ee13: «what are you
+# going to do?») and from the expert: participants, time, place, circumstances, real processes,
+# extraneous phenomena.
+STATEMENT_FINAL_Q = """
+Решений не предлагай: ни способов, ни советов, ни средств. Твоя постановка — черновик:
+многого, что нужно знать, в описании нет, и знает это только сам человек.
+В конце обязательно напиши раздел, начинающийся строкой «ПОСТАНОВКА», простыми словами,
+без терминов какой-либо методики, ровно в таком виде:
+1) Нежелательное явление: что именно и для кого нежелательно (одна-две фразы).
+2) Противоречие:
+   Если …, то …, но …
+   Если [противоположное], то …, но …
+3) Задача: одна фраза — чего нужно добиться, без указания способа.
+4) Вопросы к вам: два-три вопроса, не больше, — только о том, чего нельзя узнать из
+   описания и без чего постановка может оказаться неверной. Вопросы должны касаться одного
+   и того же процесса, в котором возникает нежелательное явление, и быть связаны между
+   собой. Спрашивай о главном: кто участвует и в каком положении (кто над кем, что
+   человек может менять сам, как у них принято); когда и где явление возникает, а когда
+   его нет; что на самом деле происходит и что из описанного к делу не относится; что
+   человек собирается делать и зачем. К каждому вопросу — одной фразой, как ответ может
+   изменить постановку.
+Отвечай по-русски.
+"""
+
+STATEMENT_Q = STATEMENT_A.split(STATEMENT_FINAL)[0] + STATEMENT_FINAL_Q
+STATEMENT_METHODS["Q"] = STATEMENT_Q

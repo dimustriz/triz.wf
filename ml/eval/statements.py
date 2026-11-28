@@ -29,6 +29,7 @@ from prompts import METHODS  # noqa: E402
 
 KEY = DATA / "statements_key.json"
 KEY1 = DATA / "statements_stage1_key.json"
+KEYQ = DATA / "statements_questions_key.json"
 # a short label only: «1) **В чём настоящая задача:**», «Настоящая задача.»; not «Задача не в том, чтобы…»
 LABEL = re.compile(r"^\W*(1\s*[).]\s*)?\**\s*(в\s+ч[её]м,?\s+(по-\w+,?\s+)?)?(настоящая\s+)?задача"
                    r"[^:.?\n]{0,12}([:.?]\**|\**\s*\n)\s*", re.I)
@@ -130,6 +131,47 @@ def make1(args) -> None:
     print(f"{len(page)} situations -> {WEB / 'statements-stage1.json'}; key -> {KEY1}")
 
 
+def make_q(args) -> None:
+    """«The system asks»: draft statement + 2–3 questions, three working models side by side."""
+    rows = {(r["id"], r["model_key"]): r["final"] for r in read(args.answers) if r["method"] == "Q"}
+    stage1 = json.loads(KEY1.read_text(encoding="utf-8"))
+    situations = {s["id"]: s for s in read(DATA / "situations.jsonl")}
+    models = sorted({k for _, k in rows})
+    rng = random.Random(args.seed)
+    tr = translate_all([situations[v["id"]] for v in stage1.values()], Path("data/eval/translations.json"))
+    page, key = [], {}
+    for cid, v in stage1.items():
+        sid = v["id"]
+        if any((sid, k) not in rows for k in models):
+            continue
+        order = models[:]
+        rng.shuffle(order)
+        qid = "q" + cid[1:]
+        s = situations[sid]
+        key[qid] = {"id": sid, "order": order, "mode": s["mode"]}
+        page.append({"cid": qid, "title_ru": tr[sid]["title"], "text_ru": tr[sid]["text"], "title": s["title"],
+                     "text": s["text"], "link": s["link"], "author": s.get("author"), "license": s.get("license"),
+                     "options": [tidy_statement(rows[(sid, k)]) for k in order]})
+    KEYQ.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / "statements-questions.json").write_text(json.dumps(page, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(page)} situations -> {WEB / 'statements-questions.json'}; key -> {KEYQ}")
+
+
+def score_q(args) -> None:
+    key = json.loads(KEYQ.read_text(encoding="utf-8"))
+    picks = json.loads(args.picks.read_text(encoding="utf-8"))
+    c = defaultdict(lambda: [0, 0])
+    none = 0
+    for qid, p in picks.items():
+        none += bool(p.get("none"))
+        for i, k in enumerate(key[qid]["order"]):
+            c[k][0] += p.get("best") == i
+            c[k][1] += p.get("worst") == i
+    line = "; ".join(f"{k}: лучший {b}, худший {w}" for k, (b, w) in sorted(c.items())) + f"; все мимо: {none}"
+    (DATA / "statements_questions_score.md").write_text(f"# «Система спрашивает»\n\n{line}\n", encoding="utf-8")
+    print(line)
+
+
 def score(args) -> None:
     key = json.loads((KEY1 if args.stage1 else KEY).read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
@@ -177,8 +219,13 @@ def main() -> None:
     m1 = sub.add_parser("make1", help="Stage 1: statements without solutions")
     m1.add_argument("--answers", type=Path, default=DATA / "stage1.jsonl")
     m1.add_argument("--seed", type=int, default=17)
+    mq = sub.add_parser("make-q", help="Draft statement + questions to the asker, three models")
+    mq.add_argument("--answers", type=Path, default=DATA / "stage1.jsonl")
+    mq.add_argument("--seed", type=int, default=23)
+    sq = sub.add_parser("score-q")
+    sq.add_argument("picks", type=Path)
     args = parser.parse_args()
-    {"make": make, "score": score, "make1": make1}[args.cmd](args)
+    {"make": make, "score": score, "make1": make1, "make-q": make_q, "score-q": score_q}[args.cmd](args)
 
 
 if __name__ == "__main__":

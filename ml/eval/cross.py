@@ -122,14 +122,18 @@ def gen(args) -> None:
     # --stage statement: stage 1 of the two-stage protocol, the problem statement only
     prompts, part = (STATEMENT_METHODS, statement_part) if args.stage == "statement" else (METHODS, final_part)
 
+    def model_id(k):  # --via-openrouter: the same model when the direct account is empty (DeepSeek, Qwen)
+        mid = MODELS[k][0]
+        return mid if not args.via_openrouter or mid.startswith("openrouter/") else "openrouter/" + mid
+
     def work(job):
         s, k, m, _ = job
-        text, usage, served = complete_full(MODELS[k][0], prompts[m], situation_text(s))
+        text, usage, served = complete_full(model_id(k), prompts[m], situation_text(s))
         final = part(text)
         found = final != (text or "").strip() or re.match(r"\W*(ИТОГ|ПОСТАНОВКА)", final)
         if not found:  # the reader sees only the final block; without it nothing is blind
             raise ValueError(f"no final block ({usage['out']} tokens out)")
-        return {"id": s["id"], "model_key": k, "method": m, "model": MODELS[k][0], "served_model": served,
+        return {"id": s["id"], "model_key": k, "method": m, "model": model_id(k), "served_model": served,
                 "stage": args.stage, "answer": text, "final": final, "usage": usage}
 
     run_jobs(jobs, work, args.output, args.workers)
@@ -301,6 +305,7 @@ def main() -> None:
     g.add_argument("--models", nargs="+", choices=list(MODELS))
     g.add_argument("--workers", type=int, default=5)
     g.add_argument("--methods", nargs="+", help="Subset of methods, e.g. A2 (statement format v2)")
+    g.add_argument("--via-openrouter", action="store_true", help="Call direct-provider models through OpenRouter")
     g.add_argument("--stage", choices=["answer", "statement"], default="answer",
                    help="statement: the problem statement only, no solutions (stage 1)")
     j = sub.add_parser("judge")

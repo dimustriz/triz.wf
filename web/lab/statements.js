@@ -47,7 +47,7 @@
       esc(c.author) + ' · ' + esc(c.license) + '</p>' +
       '<div class="answers three">' + c.options.map(function (o, i) {
         var cls = v.best === i ? ' best' : v.worst === i ? ' worst' : '';
-        return '<section class="answer' + cls + '"><h3>Формулировка ' + (i + 1) + '</h3><div class="text">' + md(o) + '</div>' +
+        return '<section class="answer' + cls + '"><h3>' + (SET === 'questions' ? 'Вариант ' : 'Формулировка ') + (i + 1) + '</h3><div class="text">' + md(o) + '</div>' +
           '<div class="verdict"><button data-k="best" data-i="' + i + '"' + (v.best === i ? ' class="on"' : '') + '>Лучшая</button>' +
           '<button data-k="worst" data-i="' + i + '"' + (v.worst === i ? ' class="on"' : '') + '>Худшая</button></div></section>';
       }).join('') + '</div>' +

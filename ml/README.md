@@ -171,6 +171,11 @@ python eval/cross.py gen data/eval/cross/stage1_situations.jsonl -o data/eval/cr
     --stage statement --methods A2 --models deepseek gpt qwen
 python eval/make_blind.py make3
 python eval/make_blind.py score3 picks.json
+# «система спрашивает»: черновик постановки + 2–3 вопроса спрашивающему; triz.wf/lab/statements?set=questions
+python eval/cross.py gen data/eval/cross/stage1_situations.jsonl -o data/eval/cross/stage1.jsonl \
+    --stage statement --methods Q --models deepseek gpt qwen   # --via-openrouter, если прямой счёт пуст
+python eval/statements.py make-q
+python eval/statements.py score-q picks.json
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

@@ -30,8 +30,13 @@ npx wrangler pages dev . --port 4321
 
 ```bash
 cd web
+python3 stamp.py   # версии ?v=<хеш> у JS/CSS: иначе браузеры до 4 ч держат старые файлы
 npx wrangler pages deploy . --project-name=triz-wf --branch=production
 ```
+
+На домене triz.wf Cloudflare ставит статике кэш браузера на 4 часа поверх правил
+`_headers`, поэтому изменённый JS/CSS доходит только с новым адресом — его и даёт
+`stamp.py`.
 
 Перед релизом подключите бэкенд через переменную окружения:
 

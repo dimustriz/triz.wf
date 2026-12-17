@@ -180,6 +180,11 @@ python eval/statements.py score-q picks.json
 # страница triz.wf/lab/blind?set=plot
 python eval/plot.py collect && python eval/plot.py gen && python eval/plot.py page
 python eval/plot.py score picks.json
+# решающая проверка: патенты по противоречию против поиска по смыслу (BIG-PATENT, CC BY 4.0);
+# страница triz.wf/lab/patents
+python eval/patents.py label-situations && python eval/patents.py label-patents
+python eval/patents.py search && python eval/patents.py page
+python eval/patents.py score picks.json
 # 2. учитель пишет разборы по Б и В; из них — SFT-наборы на одних и тех же ситуациях
 python eval/run_methods.py run data/eval/train.jsonl -o data/eval/train_answers.jsonl --methods Б В --workers 5
 python eval/make_sft.py data/eval/train_answers.jsonl --situations data/eval/train.jsonl -o data/sft

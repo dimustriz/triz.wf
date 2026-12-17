@@ -76,6 +76,18 @@ P1 = """Ты опытный литературный редактор. Авто�
 PROMPTS = {"P0": P0, "P1": P1}
 
 
+class Kind(Response):
+    kind: str = Field(description=(
+        "turn — автор спрашивает, что должно произойти дальше в ЕГО сюжете, как развернуть, повернуть "
+        "или развязать конкретную сюжетную ситуацию; motivation — почему герой поступает так, слабая "
+        "мотивация персонажа или антагониста; attention — удержание интереса, темп, предсказуемость, "
+        "крючки, ожидания читателя; craft — общий вопрос о приёмах, структуре, терминах, правилах"))
+    reason: str = Field(description="Одно предложение: почему")
+
+
+KIND_PROMPT = "Определи, о чём на самом деле спрашивает автор вопроса с форума писателей."
+
+
 class Fit(Response):
     fits: bool = Field(description=(
         "true — автор описывает СВОЙ конкретный замысел (героев, ситуацию, что уже происходит) и "
@@ -137,6 +149,25 @@ def collect(args) -> None:
         for s in pool[: args.n]:
             out.write(json.dumps(s, ensure_ascii=False) + "\n")
     print(f"{len(questions)} questions -> {len(pool)} fit -> {min(len(pool), args.n)} -> {args.output}")
+
+
+def classify(args) -> None:
+    """Tag what each situation actually asks: a turn, motivation, attention or general craft."""
+    import instructor
+    import litellm
+
+    client = instructor.from_litellm(litellm.completion)
+    rows = read(args.situations)
+
+    def work(s):
+        v = _call(client, args.model, Kind, KIND_PROMPT, f"Заголовок: {s['title']}\n\n{s['text']}")
+        return dict(s, kind=v.kind.strip().lower(), kind_reason=v.reason)
+
+    with ThreadPoolExecutor(5) as tp:
+        rows = list(tp.map(work, rows))
+    args.situations.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    for r in rows:
+        print(f"{r['kind']:10} {r['title'][:80]}")
 
 
 def gen(args) -> None:
@@ -216,6 +247,9 @@ def main() -> None:
     g.add_argument("-o", "--output", type=Path, default=DATA / "answers.jsonl")
     g.add_argument("--models", nargs="+", default=["gpt", "deepseek"])
     g.add_argument("--workers", type=int, default=4)
+    k = sub.add_parser("classify")
+    k.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
+    k.add_argument("--model", default=DEFAULT_CHECK_MODEL)
     p = sub.add_parser("page")
     p.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
     p.add_argument("--answers", type=Path, default=DATA / "answers.jsonl")
@@ -223,7 +257,7 @@ def main() -> None:
     s = sub.add_parser("score")
     s.add_argument("picks", type=Path)
     args = parser.parse_args()
-    {"collect": collect, "gen": gen, "page": page, "score": score}[args.cmd](args)
+    {"collect": collect, "classify": classify, "gen": gen, "page": page, "score": score}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -75,6 +75,7 @@ def client():
     import litellm
 
     litellm.drop_params = True
+    litellm.request_timeout = 60  # a dropped connection must not hold a worker for minutes
     return instructor.from_litellm(litellm.completion, mode=instructor.Mode.MD_JSON)
 
 
@@ -138,11 +139,31 @@ def label_patents(args) -> None:
           f"≈${cost:.2f} so far, ≈${cost / len(rows) * 26830:.2f} for all 26 830")
 
 
-def embed(texts: list):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "etl"))
-    from graph import embed as cached_embed
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # all texts here are English; small and fast on CPU
 
-    return cached_embed(texts)
+
+def embed(texts: list, chunk: int = 2000):
+    """Normalised embeddings, cached per chunk so an interrupted run resumes."""
+    import hashlib
+
+    import numpy as np
+    from fastembed import TextEmbedding
+
+    cache = DATA / "emb"
+    cache.mkdir(parents=True, exist_ok=True)
+    model, parts = None, []
+    for start in range(0, len(texts), chunk):
+        part = texts[start : start + chunk]
+        key = hashlib.sha256((EMBED_MODEL + "\x00" + "\x00".join(part)).encode()).hexdigest()[:16]
+        path = cache / f"{key}.npy"
+        if not path.exists():
+            model = model or TextEmbedding(EMBED_MODEL, cache_dir="data/cache")
+            vecs = np.array(list(model.embed(part, batch_size=64)), dtype=np.float32)
+            vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+            np.save(path, vecs)
+            print(f"embedded {start + len(part)}/{len(texts)}", flush=True)
+        parts.append(np.load(path))
+    return np.vstack(parts)
 
 
 def search(args) -> None:

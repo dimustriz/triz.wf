@@ -177,7 +177,7 @@ python eval/cross.py gen data/eval/cross/stage1_situations.jsonl -o data/eval/cr
 python eval/statements.py make-q
 python eval/statements.py score-q picks.json
 # решающая проверка: повороты сюжета (просто / ожидаемое запрещено + конкурирующие структуры);
-# страница triz.wf/lab/blind?set=plot
+# страница triz.wf/lab/blind?set=plot2 (отбор: только вопросы «что дальше в моём сюжете»)
 python eval/plot.py collect && python eval/plot.py gen && python eval/plot.py page
 python eval/plot.py score picks.json
 # решающая проверка: патенты по противоречию против поиска по смыслу (BIG-PATENT, CC BY 4.0);

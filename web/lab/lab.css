@@ -80,3 +80,6 @@
 .answer.best { border-color: var(--green); }
 .answer.worst { border-color: var(--red); opacity: 0.75; }
 .answer .verdict { margin-top: 0.6rem; }
+
+.verdict.crit { margin-bottom: 0.4rem; }
+.crit-label { min-width: 9rem; color: var(--muted); font-size: 0.9rem; }

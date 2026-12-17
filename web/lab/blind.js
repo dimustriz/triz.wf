@@ -55,11 +55,22 @@
       '<section class="answer"><h3>Ответ 1</h3><div class="text">' + md(p.a1) + '</div></section>' +
       '<section class="answer"><h3>Ответ 2</h3><div class="text">' + md(p.a2) + '</div></section>' +
       '</div>' +
-      '<div class="verdict">' + PICKS.map(function (x) {
+      (p.criteria ? criteria(p, v) : '<div class="verdict">' + PICKS.map(function (x) {
         return '<button data-v="' + x.id + '"' + (v.pick === x.id ? ' class="on"' : '') + '>' + x.label + '</button>';
-      }).join('') +
+      }).join('')) +
       '<textarea placeholder="Почему (необязательно)">' + esc(v.comment) + '</textarea></div>' +
       '</article>';
+  }
+
+  // Several questions per pair (p.criteria): «1» / «2» / «равно» for each, plus «оба мимо».
+  var CRIT_PICKS = [{ id: '1', label: 'Ответ 1' }, { id: '2', label: 'Ответ 2' }, { id: 'tie', label: 'Равно' }];
+  function criteria(p, v) {
+    var c = v.criteria || {};
+    return p.criteria.map(function (cr) {
+      return '<div class="verdict crit"><span class="crit-label">' + esc(cr.label) + ':</span>' + CRIT_PICKS.map(function (x) {
+        return '<button data-c="' + cr.id + '" data-v="' + x.id + '"' + (c[cr.id] === x.id ? ' class="on"' : '') + '>' + x.label + '</button>';
+      }).join('') + '</div>';
+    }).join('') + '<div class="verdict"><button data-v="bad"' + (v.pick === 'bad' ? ' class="on"' : '') + '>Оба мимо</button>';
   }
 
   function render() {
@@ -81,7 +92,16 @@
       el.querySelectorAll('.verdict button').forEach(function (b) {
         b.onclick = function () {
           var v = picks[id] || {};
-          v.pick = v.pick === b.getAttribute('data-v') ? undefined : b.getAttribute('data-v');
+          var c = b.getAttribute('data-c'), val = b.getAttribute('data-v');
+          if (c) {
+            v.criteria = v.criteria || {};
+            v.criteria[c] = v.criteria[c] === val ? undefined : val;
+            if (v.pick !== 'bad') v.pick = v.criteria.overall;
+          } else if (el.querySelector('.crit')) {
+            v.pick = v.pick === 'bad' ? (v.criteria || {}).overall : 'bad';
+          } else {
+            v.pick = v.pick === val ? undefined : val;
+          }
           picks[id] = v; save();
           var y = el.getBoundingClientRect().top;
           render();
@@ -104,7 +124,10 @@
     var out = {};
     pairs.forEach(function (p) {
       var v = picks[p.pid];
-      if (v && (v.pick || v.comment)) out[p.pid] = { pick: v.pick || null, comment: v.comment || '' };
+      if (v && (v.pick || v.comment || v.criteria)) {
+        out[p.pid] = { pick: v.pick || null, comment: v.comment || '' };
+        if (v.criteria) out[p.pid].criteria = v.criteria;
+      }
     });
     var text = JSON.stringify(out, null, 1);
     var done = function () {

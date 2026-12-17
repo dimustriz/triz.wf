@@ -107,31 +107,52 @@ def turn_part(text: str) -> str:
     return body.strip()
 
 
-def collect(args) -> None:
-    import instructor
-    import litellm
-
-    client = instructor.from_litellm(litellm.completion)
-    seen, questions = set(), []
-    for tag in ("plot", "plot-twist", "plot-holes", "story-structure"):
-        for page in range(1, args.pages + 1):
-            q = urlencode({"order": "desc", "sort": "votes", "site": "writing", "tagged": tag, "pagesize": 100,
-                           "page": page, "filter": "withbody"})
-            with urlopen(Request(f"{API}?{q}", headers={"Accept-Encoding": "identity"}), timeout=60) as resp:
-                data = json.loads(resp.read())
+def fetch_questions(pages: int) -> list:
+    """writing.SE questions by plot tags and by phrases of someone stuck in their own story."""
+    seen, out = set(), []
+    queries = [{"tagged": t} for t in ("plot", "plot-twist", "plot-holes", "story-structure", "plot-development",
+                                       "writers-block", "novel", "fiction", "outlining")]
+    queries += [{"q": q} for q in ("what should happen next", "stuck in my story", "don't know what happens next",
+                                   "how do I get my character", "where to go from here", "plot is stuck",
+                                   "how should my story continue", "need a way for my character")]
+    for extra in queries:
+        for page in range(1, pages + 1):
+            q = urlencode({"order": "desc", "sort": "votes", "site": "writing", "pagesize": 100, "page": page,
+                           "filter": "withbody", **extra})
+            try:
+                with urlopen(Request(f"{API}?{q}", headers={"Accept-Encoding": "identity"}), timeout=60) as resp:
+                    data = json.loads(resp.read())
+            except Exception as exc:  # noqa: BLE001
+                print(f"skip query {extra}: {exc}", file=sys.stderr)
+                break
             for it in data.get("items", []):
                 body = clean(it["body"])
                 if it["question_id"] not in seen and 400 <= len(body) <= 4000:
                     seen.add(it["question_id"])
-                    questions.append((it, body))
+                    out.append((it, body))
             time.sleep(1)
             if not data.get("has_more"):
                 break
+    return out
+
+
+def collect(args) -> None:
+    """Keep only questions that describe the author's own story and ask what should happen in it."""
+    import instructor
+    import litellm
+
+    client = instructor.from_litellm(litellm.completion)
+    questions = fetch_questions(args.pages)
+    print(f"{len(questions)} questions fetched", flush=True)
 
     def judge(item):
         it, body = item
+        text = f"Заголовок: {html.unescape(it['title'])}\n\n{body}"
         try:
-            return it, body, _call(client, args.model, Fit, FIT_PROMPT, f"Заголовок: {html.unescape(it['title'])}\n\n{body}")
+            fit = _call(client, args.model, Fit, FIT_PROMPT, text)
+            if not (fit.fits and fit.premise_ok):
+                return it, body, None
+            return it, body, _call(client, args.model, Kind, KIND_PROMPT, text)
         except Exception as exc:  # noqa: BLE001
             print(f"skip {it['link']}: {str(exc)[:150]}", file=sys.stderr)
             return it, body, None
@@ -141,14 +162,15 @@ def collect(args) -> None:
     pool = [{"id": f"writing-{it['question_id']}", "site": "writing", "mode": "plot",
              "title": html.unescape(it["title"]), "text": body, "link": it["link"],
              "author": it["owner"].get("display_name"), "license": it.get("content_license"),
-             "created": time.strftime("%Y-%m-%d", time.gmtime(it["creation_date"]))}
-            for it, body, v in judged if v and v.fits and v.premise_ok]
+             "created": time.strftime("%Y-%m-%d", time.gmtime(it["creation_date"])),
+             "kind": k.kind.strip().lower(), "kind_reason": k.reason}
+            for it, body, k in judged if k and k.kind.strip().lower() == "turn"]
     random.Random(args.seed).shuffle(pool)
     DATA.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as out:
         for s in pool[: args.n]:
             out.write(json.dumps(s, ensure_ascii=False) + "\n")
-    print(f"{len(questions)} questions -> {len(pool)} fit -> {min(len(pool), args.n)} -> {args.output}")
+    print(f"{len(questions)} questions -> {len(pool)} ask for a turn -> {min(len(pool), args.n)} -> {args.output}")
 
 
 def classify(args) -> None:
@@ -211,13 +233,14 @@ def page(args) -> None:
                     "a1": rows[(s["id"], k, first)], "a2": rows[(s["id"], k, second)],
                     "criteria": [{"id": "surprise", "label": "Неожиданнее"}, {"id": "logic", "label": "Логичнее"},
                                  {"id": "overall", "label": "В целом лучше"}]})
-    KEY.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
-    (WEB / "blind-plot.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{len(out)} pairs -> {WEB / 'blind-plot.json'}; key -> {KEY}")
+    key_path = DATA / f"key-{args.name}.json"
+    key_path.write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / f"blind-{args.name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(out)} pairs -> {WEB / f'blind-{args.name}.json'}; key -> {key_path}")
 
 
 def score(args) -> None:
-    key = json.loads(KEY.read_text(encoding="utf-8"))
+    key = json.loads((DATA / f"key-{args.name}.json").read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
     tally = defaultdict(lambda: defaultdict(int))
     for pid, p in picks.items():
@@ -237,13 +260,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect")
-    c.add_argument("-o", "--output", type=Path, default=DATA / "situations.jsonl")
+    c.add_argument("-o", "--output", type=Path, default=DATA / "situations2.jsonl")
     c.add_argument("-n", type=int, default=20)
     c.add_argument("--pages", type=int, default=2)
     c.add_argument("--model", default=DEFAULT_CHECK_MODEL)
     c.add_argument("--seed", type=int, default=1)
     g = sub.add_parser("gen")
-    g.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
+    g.add_argument("--situations", type=Path, default=DATA / "situations2.jsonl")
     g.add_argument("-o", "--output", type=Path, default=DATA / "answers.jsonl")
     g.add_argument("--models", nargs="+", default=["gpt", "deepseek"])
     g.add_argument("--workers", type=int, default=4)
@@ -251,11 +274,13 @@ def main() -> None:
     k.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
     k.add_argument("--model", default=DEFAULT_CHECK_MODEL)
     p = sub.add_parser("page")
-    p.add_argument("--situations", type=Path, default=DATA / "situations.jsonl")
+    p.add_argument("--situations", type=Path, default=DATA / "situations2.jsonl")
     p.add_argument("--answers", type=Path, default=DATA / "answers.jsonl")
     p.add_argument("--seed", type=int, default=29)
+    p.add_argument("--name", default="plot2", help="Page set: /lab/blind?set=<name>")
     s = sub.add_parser("score")
     s.add_argument("picks", type=Path)
+    s.add_argument("--name", default="plot2")
     args = parser.parse_args()
     {"collect": collect, "classify": classify, "gen": gen, "page": page, "score": score}[args.cmd](args)
 

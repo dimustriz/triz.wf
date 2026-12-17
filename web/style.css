@@ -48,7 +48,9 @@
 }
 
 * { box-sizing: border-box; }
-html { font-size: 16px; }
+/* Scales smoothly with the window: ≈17.5px at 1280, 18.4px at 1440, 21px at 1920, 24px at 2560+.
+   Widths are in rem, so the column, guides and type grow together. */
+html { font-size: clamp(16px, 0.55vw + 10.5px, 24px); }
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -86,7 +88,7 @@ body::after {
 .header-left { display: flex; align-items: center; gap: 1rem; }
 .site-nav { display: flex; gap: 0.4rem; }
 .site-nav a {
-  font: 500 0.72rem/1 var(--font-mono);
+  font: 500 0.8rem/1 var(--font-mono);
   letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--muted); text-decoration: none;
   padding: 0.5rem 0.6rem; border-radius: 6px;
@@ -97,7 +99,7 @@ body::after {
 .menu { position: relative; }
 .menu summary {
   cursor: pointer; list-style: none;
-  font: 500 0.72rem/1 var(--font-mono);
+  font: 500 0.8rem/1 var(--font-mono);
   letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--text);
   padding: 0.5rem 0.75rem;
@@ -133,17 +135,17 @@ body::after {
 /* Main column */
 .app {
   position: relative; z-index: 1;
-  flex: 1 0 auto; width: 100%; max-width: 720px;
+  flex: 1 0 auto; width: 100%; max-width: 46rem;
   margin: 0 auto; padding: 2rem 1.25rem 3rem;
 }
 
 /* Guide anchors — the expert (left) and the skeptic (right) assemble from the
    background here. On wide screens they sit next to the main column, not at the
    window edges, and are sized in rem so they grow with the rest of the UI. */
-:root { --app-w: 720px; --guide: 12rem; --guide-gap: 2rem; }
-.guide { width: 128px; height: 128px; margin: 0 auto 1.5rem; pointer-events: none; }
+:root { --app-w: 46rem; --guide: 12rem; --guide-gap: 2rem; }
+.guide { width: 8rem; height: 8rem; margin: 0 auto 1.5rem; pointer-events: none; }
 .guide-skeptic { display: none; pointer-events: none; }
-@media (min-width: 1200px) {
+@media (min-width: 1360px) {
   .guide, .guide-skeptic {
     position: fixed; top: 4.5rem; margin: 0;
     width: var(--guide); height: var(--guide);
@@ -189,7 +191,7 @@ body::after {
 .step-head { margin-bottom: 1.5rem; }
 .step-count {
   display: inline-flex; align-items: center; gap: 0.4rem;
-  font: 500 0.72rem/1 var(--font-mono);
+  font: 500 0.8rem/1 var(--font-mono);
   letter-spacing: 0.16em; text-transform: uppercase;
   color: var(--cyan); margin-bottom: 0.6rem;
 }
@@ -210,7 +212,7 @@ body::after {
 }
 .mode-card input { position: absolute; opacity: 0; }
 .mode-card .mode-title { font: 600 1rem/1.3 var(--font-sans); }
-.mode-card .mode-desc { color: var(--muted); font-size: 0.85rem; margin: 0.35rem 0 0; }
+.mode-card .mode-desc { color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0 0; }
 .mode-card::before {
   content: ""; position: absolute; left: 0.6rem; top: 1.25rem;
   width: 7px; height: 7px; border-radius: 50%;
@@ -242,7 +244,7 @@ textarea:focus {
 }
 textarea::placeholder { color: var(--placeholder); }
 
-.hint { color: var(--muted); font-size: 0.82rem; margin-top: 0.5rem; }
+.hint { color: var(--muted); font-size: 0.88rem; margin-top: 0.5rem; }
 .error { color: var(--red); font-size: 0.82rem; margin-top: 0.4rem; }
 
 /* Review summary */
@@ -285,7 +287,7 @@ textarea::placeholder { color: var(--placeholder); }
 }
 .result-block h2 {
   margin: 0 0 0.45rem;
-  font: 500 0.72rem/1 var(--font-mono);
+  font: 500 0.8rem/1 var(--font-mono);
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan);
 }
 .result-block p { margin: 0; white-space: pre-wrap; }
@@ -317,34 +319,11 @@ textarea::placeholder { color: var(--placeholder); }
 }
 .site-footer p { margin: 0; }
 
-.noscript { max-width: 720px; margin: 2rem auto; padding: 0 1.25rem; }
+.noscript { max-width: 46rem; margin: 2rem auto; padding: 0 1.25rem; }
 
 @media (max-width: 560px) {
   .mode-grid { grid-template-columns: 1fr; }
   .step-nav { flex-direction: column-reverse; }
 }
 
-/* Large screens: scale the whole interface up (type, spacing, controls) */
-@media (min-width: 1440px) {
-  html { font-size: 18px; }
-  :root { --app-w: 820px; }
-  .app { max-width: 820px; }
-  .noscript { max-width: 820px; }
-}
-
-/* 27–28" 4K @ 200% OS scaling (≈1920 CSS px) and 1440p */
-@media (min-width: 1920px) {
-  html { font-size: 22px; }
-  :root { --app-w: 920px; }
-  .app { max-width: 920px; }
-  .noscript { max-width: 920px; }
-}
-
-/* 28" 4K @ 150% OS scaling (≈2560 CSS px) */
-@media (min-width: 2560px) {
-  html { font-size: 24px; }
-  :root { --app-w: 1040px; }
-  .app { max-width: 1040px; }
-  .noscript { max-width: 1040px; }
-}
 

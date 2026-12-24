@@ -180,6 +180,9 @@ python eval/statements.py score-q picks.json
 # страница triz.wf/lab/blind?set=plot2 (отбор: только вопросы «что дальше в моём сюжете»)
 python eval/plot.py collect && python eval/plot.py gen && python eval/plot.py page
 python eval/plot.py score picks.json
+# постановка сюжетных задач (без решений, три способа); triz.wf/lab/statements?set=plot
+python eval/cross.py gen data/eval/plot/situations2.jsonl -o data/eval/plot/statements.jsonl --stage statement --methods A Б В --models deepseek
+python eval/plot.py statements && python eval/plot.py statements-score picks.json
 # решающая проверка: патенты по противоречию против поиска по смыслу (BIG-PATENT, CC BY 4.0);
 # страница triz.wf/lab/patents
 python eval/patents.py label-situations && python eval/patents.py label-patents

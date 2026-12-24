@@ -239,6 +239,44 @@ def page(args) -> None:
     print(f"{len(out)} pairs -> {WEB / f'blind-{args.name}.json'}; key -> {key_path}")
 
 
+def statements_page(args) -> None:
+    """Problem statements (cross.py gen --stage statement) for the plot questions, three methods side by side."""
+    from statements import tidy_statement
+
+    rows = defaultdict(dict)
+    for r in read(args.answers):
+        rows[r["id"]][r["method"]] = r["final"]
+    situations = [s for s in read(args.situations) if len(rows[s["id"]]) == 3]
+    rng = random.Random(args.seed)
+    tr = translate_all(situations, Path("data/eval/translations.json"))
+    out, key = [], {}
+    for n, s in enumerate(situations, 1):
+        order = ["A", "Б", "В"]
+        rng.shuffle(order)
+        cid = f"w{n:02d}"
+        key[cid] = {"id": s["id"], "order": order}
+        out.append({"cid": cid, "title_ru": tr[s["id"]]["title"], "text_ru": tr[s["id"]]["text"], "title": s["title"],
+                    "text": s["text"], "link": s["link"], "author": s.get("author"), "license": s.get("license"),
+                    "options": [tidy_statement(rows[s["id"]][m]) for m in order]})
+    (DATA / "key-statements.json").write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+    (WEB / "statements-plot.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(out)} situations -> {WEB / 'statements-plot.json'}")
+
+
+def statements_score(args) -> None:
+    key = json.loads((DATA / "key-statements.json").read_text(encoding="utf-8"))
+    picks = json.loads(args.picks.read_text(encoding="utf-8"))
+    c, none = defaultdict(lambda: [0, 0]), 0
+    for cid, p in picks.items():
+        none += bool(p.get("none"))
+        for i, m in enumerate(key[cid]["order"]):
+            c[m][0] += p.get("best") == i
+            c[m][1] += p.get("worst") == i
+    line = "; ".join(f"{m}: лучшая {b}, худшая {w}" for m, (b, w) in sorted(c.items())) + f"; все мимо: {none}"
+    (DATA / "statements_score.md").write_text(f"# Постановка сюжетных задач\n\n{line}\n", encoding="utf-8")
+    print(line)
+
+
 def score(args) -> None:
     key = json.loads((DATA / f"key-{args.name}.json").read_text(encoding="utf-8"))
     picks = json.loads(args.picks.read_text(encoding="utf-8"))
@@ -281,8 +319,14 @@ def main() -> None:
     s = sub.add_parser("score")
     s.add_argument("picks", type=Path)
     s.add_argument("--name", default="plot2")
+    st = sub.add_parser("statements", help="Statement page for the plot questions")
+    st.add_argument("--situations", type=Path, default=DATA / "situations2.jsonl")
+    st.add_argument("--answers", type=Path, default=DATA / "statements.jsonl")
+    st.add_argument("--seed", type=int, default=37)
+    ss = sub.add_parser("statements-score")
+    ss.add_argument("picks", type=Path)
     args = parser.parse_args()
-    {"collect": collect, "classify": classify, "gen": gen, "page": page, "score": score}[args.cmd](args)
+    {"statements": statements_page, "statements-score": statements_score, "collect": collect, "classify": classify, "gen": gen, "page": page, "score": score}[args.cmd](args)
 
 
 if __name__ == "__main__":

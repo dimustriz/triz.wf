@@ -183,6 +183,8 @@ python eval/plot.py score picks.json
 # постановка сюжетных задач (без решений, три способа); triz.wf/lab/statements?set=plot
 python eval/cross.py gen data/eval/plot/situations2.jsonl -o data/eval/plot/statements.jsonl --stage statement --methods A Б В --models deepseek
 python eval/plot.py statements && python eval/plot.py statements-score picks.json
+# абсолютная оценка свободных ответов сильной модели (без метода): triz.wf/lab/absolute
+python eval/absolute.py make && python eval/absolute.py score picks.json
 # решающая проверка: патенты по противоречию против поиска по смыслу (BIG-PATENT, CC BY 4.0);
 # страница triz.wf/lab/patents
 python eval/patents.py label-situations && python eval/patents.py label-patents

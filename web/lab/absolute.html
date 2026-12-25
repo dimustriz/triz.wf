@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>triz.wf — лаборатория: абсолютная оценка</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/style.css?v=4cd28e08fb" />
+    <link rel="stylesheet" href="/lab/lab.css?v=0db0f6cfca" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-left">
+        <a class="brand" href="/">triz<span>.wf</span></a>
+        <nav class="site-nav" id="site-nav"></nav>
+      </div>
+      <div class="header-actions" id="header-actions"></div>
+    </header>
+
+    <main class="lab lab-wide">
+      <h1>Лаборатория: верен ли ответ</h1>
+      <p class="lab-note">
+        Человек описал ситуацию; ниже один ответ сильной модели без какой-либо методики. Сравнивать
+        не с чем — оцените ответ сам по себе: понята ли настоящая задача, годится ли решение, что
+        упущено. «Отчасти» — если суть задета, но главное упущено или решение работает лишь частично.
+        Оценки хранятся в этом браузере; в конце нажмите «Скопировать оценки» и пришлите результат.
+      </p>
+
+      <div class="lab-summary">
+        <span id="counts"></span>
+        <button class="lab-copy" id="copy">Скопировать оценки</button>
+        <span id="copied" class="lab-copied" hidden>скопировано</span>
+      </div>
+
+      <div class="lab-bar">
+        <div class="lab-group" id="filters"></div>
+        <div class="lab-group" id="langs"></div>
+      </div>
+
+      <div id="cards"></div>
+    </main>
+
+    <script src="/menu.js?v=51eef018af"></script>
+    <script src="/lab/absolute.js?v=032cefd7ca"></script>
+  </body>
+</html>

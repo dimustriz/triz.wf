@@ -185,6 +185,8 @@ python eval/cross.py gen data/eval/plot/situations2.jsonl -o data/eval/plot/stat
 python eval/plot.py statements && python eval/plot.py statements-score picks.json
 # абсолютная оценка свободных ответов сильной модели (без метода): triz.wf/lab/absolute
 python eval/absolute.py make && python eval/absolute.py score picks.json
+# нашла ли модель настоящую задачу эксперта, если её нацелить только на это: triz.wf/lab/reframe
+python eval/reframe.py gen && python eval/reframe.py page && python eval/reframe.py score picks.json
 # решающая проверка: патенты по противоречию против поиска по смыслу (BIG-PATENT, CC BY 4.0);
 # страница triz.wf/lab/patents
 python eval/patents.py label-situations && python eval/patents.py label-patents

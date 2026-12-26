@@ -88,3 +88,5 @@
 .patent.mark-yes { border-color: var(--green); }
 .patent.mark-partly { border-color: var(--amber); }
 .patent.mark-no { opacity: 0.6; }
+.answer.reference { border-color: var(--violet); margin-top: 0.75rem; }
+.answer.reference h3 { color: var(--violet); }
